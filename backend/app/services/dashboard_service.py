@@ -880,7 +880,6 @@ class DashboardService:
                     name=asset.name,
                     asset_type=asset.asset_type,
                     status=asset.status,
-                    condition=asset.condition,
                     open_assignment_count=(
                         open_assignment_count
                     ),

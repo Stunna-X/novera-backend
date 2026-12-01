@@ -159,11 +159,13 @@ def test_asset_ids_cannot_cross_organization_boundary(
                 inventory_integration_data.organization_id
             ),
             payload=CreateAssetSchema(
-                asset_code=f"TEN-{token[:10]}",
                 name=original_name,
                 asset_type="equipment",
             ),
         )
+
+        assert asset.asset_code.startswith("AST-")
+        assert len(asset.asset_code) == 16
 
         asset_id = asset.id
 
