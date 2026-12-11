@@ -50,7 +50,7 @@ def _assert_not_found(
 
 def test_customer_site_ids_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     A foreign organization must not read or mutate a customer site.
@@ -64,7 +64,7 @@ def test_customer_site_ids_cannot_cross_organization_boundary(
 
         primary_customer = customers.create_customer(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             payload=CreateCustomerSchema(
                 name=f"Primary Site Customer {token[:10]}",
@@ -74,7 +74,7 @@ def test_customer_site_ids_cannot_cross_organization_boundary(
 
         foreign_customer = customers.create_customer(
             organization_id=(
-                inventory_integration_data
+                tenant_integration_data
                 .other_organization_id
             ),
             payload=CreateCustomerSchema(
@@ -85,7 +85,7 @@ def test_customer_site_ids_cannot_cross_organization_boundary(
 
         site = CustomerSiteService(db).create_site(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             customer_id=primary_customer.id,
             payload=CreateCustomerSiteSchema(
@@ -107,7 +107,7 @@ def test_customer_site_ids_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as read_error:
             service.get_site(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 customer_id=foreign_customer_id,
@@ -121,7 +121,7 @@ def test_customer_site_ids_cannot_cross_organization_boundary(
 
         foreign_sites = service.list_sites(
             organization_id=(
-                inventory_integration_data
+                tenant_integration_data
                 .other_organization_id
             ),
             customer_id=foreign_customer_id,
@@ -135,7 +135,7 @@ def test_customer_site_ids_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as update_error:
             service.update_site(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 customer_id=foreign_customer_id,
@@ -155,7 +155,7 @@ def test_customer_site_ids_cannot_cross_organization_boundary(
         ) as deactivate_error:
             service.deactivate_site(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 customer_id=foreign_customer_id,
@@ -169,7 +169,7 @@ def test_customer_site_ids_cannot_cross_organization_boundary(
 
         original_site = service.get_site(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             customer_id=primary_customer_id,
             site_id=site_id,
@@ -181,7 +181,7 @@ def test_customer_site_ids_cannot_cross_organization_boundary(
 
 def test_work_order_ids_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     A foreign organization must not read or mutate a work order.
@@ -193,7 +193,7 @@ def test_work_order_ids_cannot_cross_organization_boundary(
     with integration_session_factory() as db:
         customer = CustomerService(db).create_customer(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             payload=CreateCustomerSchema(
                 name=f"Work Order Customer {token[:10]}",
@@ -203,7 +203,7 @@ def test_work_order_ids_cannot_cross_organization_boundary(
 
         work_order = WorkOrderService(db).create_work_order(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             payload=CreateWorkOrderSchema(
                 customer_id=customer.id,
@@ -213,7 +213,7 @@ def test_work_order_ids_cannot_cross_organization_boundary(
                 status="draft",
             ),
             actor_user_id=(
-                inventory_integration_data.actor_user_id
+                tenant_integration_data.actor_user_id
             ),
         )
 
@@ -225,7 +225,7 @@ def test_work_order_ids_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as read_error:
             service.get_work_order(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=work_order_id,
@@ -238,7 +238,7 @@ def test_work_order_ids_cannot_cross_organization_boundary(
 
         foreign_work_orders = service.list_work_orders(
             organization_id=(
-                inventory_integration_data
+                tenant_integration_data
                 .other_organization_id
             ),
         )
@@ -251,7 +251,7 @@ def test_work_order_ids_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as update_error:
             service.update_work_order(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=work_order_id,
@@ -259,7 +259,7 @@ def test_work_order_ids_cannot_cross_organization_boundary(
                     title="Cross-tenant job overwrite",
                 ),
                 actor_user_id=(
-                    inventory_integration_data.actor_user_id
+                    tenant_integration_data.actor_user_id
                 ),
             )
 
@@ -273,12 +273,12 @@ def test_work_order_ids_cannot_cross_organization_boundary(
         ) as deactivate_error:
             service.deactivate_work_order(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=work_order_id,
                 actor_user_id=(
-                    inventory_integration_data.actor_user_id
+                    tenant_integration_data.actor_user_id
                 ),
             )
 
@@ -289,7 +289,7 @@ def test_work_order_ids_cannot_cross_organization_boundary(
 
         original_work_order = service.get_work_order(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             work_order_id=work_order_id,
         )

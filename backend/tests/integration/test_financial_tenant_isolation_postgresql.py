@@ -57,7 +57,7 @@ def _assert_not_found(
 
 def test_quote_resources_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     Foreign organizations must not access quotes or line items.
@@ -73,14 +73,14 @@ def test_quote_resources_cannot_cross_organization_boundary(
     with integration_session_factory() as db:
         work_order = db.get(
             WorkOrder,
-            inventory_integration_data.work_order_id,
+            tenant_integration_data.work_order_id,
         )
 
         assert work_order is not None
 
         quote = QuoteService(db).create_quote(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             payload=QuoteCreate(
                 customer_id=work_order.customer_id,
@@ -101,7 +101,7 @@ def test_quote_resources_cannot_cross_organization_boundary(
                 ],
             ),
             actor_user_id=(
-                inventory_integration_data.actor_user_id
+                tenant_integration_data.actor_user_id
             ),
         )
 
@@ -111,10 +111,10 @@ def test_quote_resources_cannot_cross_organization_boundary(
     with integration_session_factory() as db:
         service = QuoteService(db)
         foreign_organization_id = (
-            inventory_integration_data.other_organization_id
+            tenant_integration_data.other_organization_id
         )
         actor_user_id = (
-            inventory_integration_data.actor_user_id
+            tenant_integration_data.actor_user_id
         )
 
         with pytest.raises(HTTPException) as read_error:
@@ -205,7 +205,7 @@ def test_quote_resources_cannot_cross_organization_boundary(
 
         original_quote = service.get_quote(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             quote_id=quote_id,
         )
@@ -225,7 +225,7 @@ def test_quote_resources_cannot_cross_organization_boundary(
 
 def test_invoice_resources_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     Foreign organizations must not access invoices or payments.
@@ -243,10 +243,10 @@ def test_invoice_resources_cannot_cross_organization_boundary(
     with integration_session_factory() as db:
         invoice = InvoiceService(db).create_invoice(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             work_order_id=(
-                inventory_integration_data.work_order_id
+                tenant_integration_data.work_order_id
             ),
             payload=InvoiceCreate(
                 currency="NGN",
@@ -263,7 +263,7 @@ def test_invoice_resources_cannot_cross_organization_boundary(
                 ],
             ),
             actor_user_id=(
-                inventory_integration_data.actor_user_id
+                tenant_integration_data.actor_user_id
             ),
         )
 
@@ -273,13 +273,13 @@ def test_invoice_resources_cannot_cross_organization_boundary(
     with integration_session_factory() as db:
         service = InvoiceService(db)
         foreign_organization_id = (
-            inventory_integration_data.other_organization_id
+            tenant_integration_data.other_organization_id
         )
         primary_organization_id = (
-            inventory_integration_data.organization_id
+            tenant_integration_data.organization_id
         )
         actor_user_id = (
-            inventory_integration_data.actor_user_id
+            tenant_integration_data.actor_user_id
         )
 
         with pytest.raises(HTTPException) as read_error:

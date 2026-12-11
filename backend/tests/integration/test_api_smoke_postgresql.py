@@ -241,7 +241,38 @@ def test_openapi_security_and_route_inventory(
         "/openapi.json"
     ).json()
 
-    assert len(schema["paths"]) == 221
+    paths = set(schema["paths"])
+
+    assert paths, "The API must expose at least one route."
+    assert any("/assets" in path for path in paths), (
+        "Equipment routes are missing from the API."
+    )
+    assert any("/site-materials" in path for path in paths), (
+        "Site materials routes are missing from the API."
+    )
+
+    retired_route_fragments = (
+        "/inventory",
+        "/goods-receipts",
+        "/purchase-orders",
+        "/purchase-requisitions",
+        "/suppliers",
+        "/supplier-bills",
+        "/supplier-payments",
+        "/supplier-returns",
+        "/supplier-debit-notes",
+        "/procurement-analytics",
+        "/procurement-alerts",
+        "/procurement-documents",
+        "/procurement-approval-evidence",
+        "/work-order-materials",
+        "/material-shortage-allowances",
+    )
+
+    for fragment in retired_route_fragments:
+        assert not any(fragment in route for route in paths), (
+            f"Retired route fragment {fragment!r} is still exposed."
+        )
 
     operations: list[
         tuple[str, str, dict[str, object]]
@@ -286,7 +317,7 @@ def test_openapi_security_and_route_inventory(
                 "an OpenAPI security requirement."
             )
 
-    assert len(operations) == 299
+    assert operations, "The API must expose HTTP operations."
     assert len(operation_ids) == len(
         set(operation_ids)
     )
@@ -295,7 +326,7 @@ def test_openapi_security_and_route_inventory(
 def test_unauthenticated_route_sweep_has_no_server_errors(
     api_client: TestClient,
 ) -> None:
-    """Exercise all 299 operations without credentials."""
+    """Exercise every registered operation without credentials."""
 
     schema = api_client.get(
         "/openapi.json"
@@ -351,7 +382,15 @@ def test_unauthenticated_route_sweep_has_no_server_errors(
                     "succeeded without authentication."
                 )
 
-    assert examined == 299
+    expected_operations = sum(
+        1
+        for path_item in schema["paths"].values()
+        for method in path_item
+        if method.lower() in HTTP_METHODS
+    )
+
+    assert examined == expected_operations
+    assert examined > 0
 
 
 def test_authentication_rbac_and_tenant_workflow(

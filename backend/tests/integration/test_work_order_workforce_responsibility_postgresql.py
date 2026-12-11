@@ -18,7 +18,7 @@ from app.models.workforce_profile import WorkforceProfile
 from app.services.work_order_service import WorkOrderService
 
 
-class InventoryIntegrationData(Protocol):
+class TenantIntegrationData(Protocol):
     organization_id: uuid.UUID
     actor_user_id: uuid.UUID
     work_order_id: uuid.UUID
@@ -27,7 +27,7 @@ class InventoryIntegrationData(Protocol):
 @pytest.fixture
 def workforce_assignment_data(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: InventoryIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> uuid.UUID:
     """Create a standalone workforce profile and its work-order assignment."""
 
@@ -36,12 +36,12 @@ def workforce_assignment_data(
     with integration_session_factory() as db:
         profile = WorkforceProfile(
             id=workforce_profile_id,
-            organization_id=inventory_integration_data.organization_id,
+            organization_id=tenant_integration_data.organization_id,
             full_name="Integration Field Technician",
         )
         assignment = WorkOrderWorkforceAssignment(
             id=uuid.uuid4(),
-            work_order_id=inventory_integration_data.work_order_id,
+            work_order_id=tenant_integration_data.work_order_id,
             workforce_profile_id=workforce_profile_id,
             responsibility="technician",
             custom_responsibility=None,
@@ -55,7 +55,7 @@ def workforce_assignment_data(
 
 def test_update_workforce_responsibility_persists_and_records_activity(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: InventoryIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
     workforce_assignment_data: uuid.UUID,
 ) -> None:
     """Persist responsibility changes and their audit activity."""
@@ -64,10 +64,10 @@ def test_update_workforce_responsibility_persists_and_records_activity(
         service = WorkOrderService(db)
 
         service.update_workforce_responsibility(
-            organization_id=inventory_integration_data.organization_id,
-            work_order_id=inventory_integration_data.work_order_id,
+            organization_id=tenant_integration_data.organization_id,
+            work_order_id=tenant_integration_data.work_order_id,
             workforce_profile_id=workforce_assignment_data,
-            actor_user_id=inventory_integration_data.actor_user_id,
+            actor_user_id=tenant_integration_data.actor_user_id,
             responsibility="supervisor",
         )
 
@@ -77,7 +77,7 @@ def test_update_workforce_responsibility_persists_and_records_activity(
         assignment = db.execute(
             select(WorkOrderWorkforceAssignment).where(
                 WorkOrderWorkforceAssignment.work_order_id
-                == inventory_integration_data.work_order_id,
+                == tenant_integration_data.work_order_id,
                 WorkOrderWorkforceAssignment.workforce_profile_id
                 == workforce_assignment_data,
             )
@@ -89,7 +89,7 @@ def test_update_workforce_responsibility_persists_and_records_activity(
         activities = db.execute(
             select(WorkOrderActivity).where(
                 WorkOrderActivity.work_order_id
-                == inventory_integration_data.work_order_id,
+                == tenant_integration_data.work_order_id,
                 WorkOrderActivity.activity_type
                 == "workforce_responsibility_updated",
             )
@@ -98,7 +98,7 @@ def test_update_workforce_responsibility_persists_and_records_activity(
         assert len(activities) == 1
 
         activity = activities[0]
-        assert activity.actor_user_id == inventory_integration_data.actor_user_id
+        assert activity.actor_user_id == tenant_integration_data.actor_user_id
         assert activity.details == {
             "workforce_profile_id": str(workforce_assignment_data),
             "previous_responsibility": "technician",
@@ -110,7 +110,7 @@ def test_update_workforce_responsibility_persists_and_records_activity(
 
 def test_unchanged_workforce_responsibility_creates_no_activity(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: InventoryIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
     workforce_assignment_data: uuid.UUID,
 ) -> None:
     """An unchanged responsibility must not create an audit entry."""
@@ -119,10 +119,10 @@ def test_unchanged_workforce_responsibility_creates_no_activity(
         service = WorkOrderService(db)
 
         service.update_workforce_responsibility(
-            organization_id=inventory_integration_data.organization_id,
-            work_order_id=inventory_integration_data.work_order_id,
+            organization_id=tenant_integration_data.organization_id,
+            work_order_id=tenant_integration_data.work_order_id,
             workforce_profile_id=workforce_assignment_data,
-            actor_user_id=inventory_integration_data.actor_user_id,
+            actor_user_id=tenant_integration_data.actor_user_id,
             responsibility="technician",
         )
 
@@ -132,7 +132,7 @@ def test_unchanged_workforce_responsibility_creates_no_activity(
         activities = db.execute(
             select(WorkOrderActivity).where(
                 WorkOrderActivity.work_order_id
-                == inventory_integration_data.work_order_id,
+                == tenant_integration_data.work_order_id,
                 WorkOrderActivity.activity_type
                 == "workforce_responsibility_updated",
             )
@@ -143,7 +143,7 @@ def test_unchanged_workforce_responsibility_creates_no_activity(
 
 def test_update_workforce_responsibility_requires_existing_assignment(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: InventoryIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """Updating a missing assignment must return 404, not create it."""
 
@@ -152,10 +152,10 @@ def test_update_workforce_responsibility_requires_existing_assignment(
 
         with pytest.raises(HTTPException) as error:
             service.update_workforce_responsibility(
-                organization_id=inventory_integration_data.organization_id,
-                work_order_id=inventory_integration_data.work_order_id,
+                organization_id=tenant_integration_data.organization_id,
+                work_order_id=tenant_integration_data.work_order_id,
                 workforce_profile_id=uuid.uuid4(),
-                actor_user_id=inventory_integration_data.actor_user_id,
+                actor_user_id=tenant_integration_data.actor_user_id,
                 responsibility="supervisor",
             )
 
@@ -165,7 +165,7 @@ def test_update_workforce_responsibility_requires_existing_assignment(
         assignment_count = db.execute(
             select(WorkOrderWorkforceAssignment).where(
                 WorkOrderWorkforceAssignment.work_order_id
-                == inventory_integration_data.work_order_id,
+                == tenant_integration_data.work_order_id,
             )
         ).scalars().all()
 

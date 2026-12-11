@@ -47,7 +47,7 @@ def _assert_not_found(
 
 def test_customer_ids_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     A foreign organization must not read or mutate a customer.
@@ -59,7 +59,7 @@ def test_customer_ids_cannot_cross_organization_boundary(
     with integration_session_factory() as db:
         customer = CustomerService(db).create_customer(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             payload=CreateCustomerSchema(
                 name=original_name,
@@ -75,7 +75,7 @@ def test_customer_ids_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as read_error:
             service.get_customer(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 customer_id=customer_id,
@@ -88,7 +88,7 @@ def test_customer_ids_cannot_cross_organization_boundary(
 
         foreign_customers = service.list_customers(
             organization_id=(
-                inventory_integration_data
+                tenant_integration_data
                 .other_organization_id
             ),
         )
@@ -101,7 +101,7 @@ def test_customer_ids_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as update_error:
             service.update_customer(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 customer_id=customer_id,
@@ -120,7 +120,7 @@ def test_customer_ids_cannot_cross_organization_boundary(
         ) as deactivate_error:
             service.deactivate_customer(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 customer_id=customer_id,
@@ -133,7 +133,7 @@ def test_customer_ids_cannot_cross_organization_boundary(
 
         original_customer = service.get_customer(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             customer_id=customer_id,
         )
@@ -144,7 +144,7 @@ def test_customer_ids_cannot_cross_organization_boundary(
 
 def test_asset_ids_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     A foreign organization must not read or mutate an asset.
@@ -156,7 +156,7 @@ def test_asset_ids_cannot_cross_organization_boundary(
     with integration_session_factory() as db:
         asset = AssetService(db).create_asset(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             payload=CreateAssetSchema(
                 name=original_name,
@@ -175,7 +175,7 @@ def test_asset_ids_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as read_error:
             service.get_asset(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 asset_id=asset_id,
@@ -188,7 +188,7 @@ def test_asset_ids_cannot_cross_organization_boundary(
 
         foreign_assets = service.list_assets(
             organization_id=(
-                inventory_integration_data
+                tenant_integration_data
                 .other_organization_id
             ),
         )
@@ -201,7 +201,7 @@ def test_asset_ids_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as update_error:
             service.update_asset(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 asset_id=asset_id,
@@ -220,7 +220,7 @@ def test_asset_ids_cannot_cross_organization_boundary(
         ) as deactivate_error:
             service.deactivate_asset(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 asset_id=asset_id,
@@ -233,7 +233,7 @@ def test_asset_ids_cannot_cross_organization_boundary(
 
         original_asset = service.get_asset(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             asset_id=asset_id,
         )

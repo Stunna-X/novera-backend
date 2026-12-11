@@ -148,7 +148,7 @@ def _create_outbox_email(
 
 def test_document_deliveries_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     Foreign organizations must not read document deliveries.
@@ -157,10 +157,10 @@ def test_document_deliveries_cannot_cross_organization_boundary(
     token = uuid.uuid4().hex
 
     primary_organization_id = (
-        inventory_integration_data.organization_id
+        tenant_integration_data.organization_id
     )
     foreign_organization_id = (
-        inventory_integration_data.other_organization_id
+        tenant_integration_data.other_organization_id
     )
 
     primary_document_id = uuid.uuid4()
@@ -330,7 +330,7 @@ def test_document_deliveries_cannot_cross_organization_boundary(
 
 def test_email_outbox_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     Foreign organizations must not read or mutate outbox emails.
@@ -339,13 +339,13 @@ def test_email_outbox_cannot_cross_organization_boundary(
     token = uuid.uuid4().hex
 
     primary_organization_id = (
-        inventory_integration_data.organization_id
+        tenant_integration_data.organization_id
     )
     foreign_organization_id = (
-        inventory_integration_data.other_organization_id
+        tenant_integration_data.other_organization_id
     )
     actor_user_id = (
-        inventory_integration_data.actor_user_id
+        tenant_integration_data.actor_user_id
     )
 
     queued_recipient = (

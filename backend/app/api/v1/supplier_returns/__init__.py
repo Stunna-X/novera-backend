@@ -1,1 +1,0 @@
-"""Supplier returns API package."""
