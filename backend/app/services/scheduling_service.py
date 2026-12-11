@@ -55,8 +55,6 @@ CONFLICT_STATUS_EXCLUSIONS = {
 
 BLOCKED_ASSET_STATUSES = {
     "maintenance",
-    "unavailable",
-    "retired",
 }
 
 
@@ -407,10 +405,7 @@ class SchedulingService:
         if blocked_assets:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    "Assets in maintenance, unavailable, "
-                    "or retired status cannot be scheduled."
-                ),
+                detail="Assets in maintenance cannot be scheduled.",
             )
 
         return asset_map
@@ -857,9 +852,17 @@ class SchedulingService:
             ),
         )
 
+        has_asset_conflicts = any(
+            conflict.conflict_type == "asset"
+            for conflict in conflicts_response.conflicts
+        )
+
         if (
-            conflicts_response.has_conflicts
-            and payload.fail_on_conflict
+            has_asset_conflicts
+            or (
+                conflicts_response.has_conflicts
+                and payload.fail_on_conflict
+            )
         ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -1059,9 +1062,17 @@ class SchedulingService:
             ),
         )
 
+        has_asset_conflicts = any(
+            conflict.conflict_type == "asset"
+            for conflict in conflicts_response.conflicts
+        )
+
         if (
-            conflicts_response.has_conflicts
-            and payload.fail_on_conflict
+            has_asset_conflicts
+            or (
+                conflicts_response.has_conflicts
+                and payload.fail_on_conflict
+            )
         ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,

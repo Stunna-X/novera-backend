@@ -59,7 +59,7 @@ def _assert_not_found(
 
 def test_checklist_item_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     A foreign organization must not access checklist resources.
@@ -71,10 +71,10 @@ def test_checklist_item_cannot_cross_organization_boundary(
     with integration_session_factory() as db:
         created = WorkOrderChecklistService(db).create_item(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             work_order_id=(
-                inventory_integration_data.work_order_id
+                tenant_integration_data.work_order_id
             ),
             payload=WorkOrderChecklistItemCreate(
                 title=original_title,
@@ -84,7 +84,7 @@ def test_checklist_item_cannot_cross_organization_boundary(
                 is_required=True,
             ),
             actor_user_id=(
-                inventory_integration_data.actor_user_id
+                tenant_integration_data.actor_user_id
             ),
         )
 
@@ -96,11 +96,11 @@ def test_checklist_item_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as read_error:
             service.get_item(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
                 item_id=item_id,
             )
@@ -110,11 +110,11 @@ def test_checklist_item_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as list_error:
             service.list_items(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
             )
 
@@ -123,11 +123,11 @@ def test_checklist_item_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as progress_error:
             service.get_progress(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
             )
 
@@ -136,18 +136,18 @@ def test_checklist_item_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as update_error:
             service.update_item(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
                 item_id=item_id,
                 payload=WorkOrderChecklistItemUpdate(
                     title="Cross-tenant checklist overwrite",
                 ),
                 actor_user_id=(
-                    inventory_integration_data.actor_user_id
+                    tenant_integration_data.actor_user_id
                 ),
             )
 
@@ -158,15 +158,15 @@ def test_checklist_item_cannot_cross_organization_boundary(
         ) as deactivate_error:
             service.deactivate_item(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
                 item_id=item_id,
                 actor_user_id=(
-                    inventory_integration_data.actor_user_id
+                    tenant_integration_data.actor_user_id
                 ),
             )
 
@@ -174,10 +174,10 @@ def test_checklist_item_cannot_cross_organization_boundary(
 
         original = service.get_item(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             work_order_id=(
-                inventory_integration_data.work_order_id
+                tenant_integration_data.work_order_id
             ),
             item_id=item_id,
         )
@@ -188,7 +188,7 @@ def test_checklist_item_cannot_cross_organization_boundary(
 
 def test_work_order_note_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     A foreign organization must not access work-order notes.
@@ -202,17 +202,17 @@ def test_work_order_note_cannot_cross_organization_boundary(
     with integration_session_factory() as db:
         created = WorkOrderNoteService(db).create_note(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             work_order_id=(
-                inventory_integration_data.work_order_id
+                tenant_integration_data.work_order_id
             ),
             payload=WorkOrderNoteCreate(
                 body=original_body,
                 attachments=[],
             ),
             actor_user_id=(
-                inventory_integration_data.actor_user_id
+                tenant_integration_data.actor_user_id
             ),
         )
 
@@ -224,11 +224,11 @@ def test_work_order_note_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as read_error:
             service.get_note(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
                 note_id=note_id,
             )
@@ -238,11 +238,11 @@ def test_work_order_note_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as list_error:
             service.list_notes(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
             )
 
@@ -251,18 +251,18 @@ def test_work_order_note_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as update_error:
             service.update_note(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
                 note_id=note_id,
                 payload=WorkOrderNoteUpdate(
                     body="Cross-tenant note overwrite.",
                 ),
                 actor_user_id=(
-                    inventory_integration_data.actor_user_id
+                    tenant_integration_data.actor_user_id
                 ),
             )
 
@@ -273,15 +273,15 @@ def test_work_order_note_cannot_cross_organization_boundary(
         ) as deactivate_error:
             service.deactivate_note(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
                 note_id=note_id,
                 actor_user_id=(
-                    inventory_integration_data.actor_user_id
+                    tenant_integration_data.actor_user_id
                 ),
             )
 
@@ -289,10 +289,10 @@ def test_work_order_note_cannot_cross_organization_boundary(
 
         original = service.get_note(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             work_order_id=(
-                inventory_integration_data.work_order_id
+                tenant_integration_data.work_order_id
             ),
             note_id=note_id,
         )
@@ -303,7 +303,7 @@ def test_work_order_note_cannot_cross_organization_boundary(
 
 def test_work_order_expense_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     A foreign organization must not access work-order expenses.
@@ -317,10 +317,10 @@ def test_work_order_expense_cannot_cross_organization_boundary(
     with integration_session_factory() as db:
         created = WorkOrderExpenseService(db).create_expense(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             work_order_id=(
-                inventory_integration_data.work_order_id
+                tenant_integration_data.work_order_id
             ),
             payload=WorkOrderExpenseCreate(
                 category="transport",
@@ -333,7 +333,7 @@ def test_work_order_expense_cannot_cross_organization_boundary(
                 is_billable=True,
             ),
             actor_user_id=(
-                inventory_integration_data.actor_user_id
+                tenant_integration_data.actor_user_id
             ),
         )
 
@@ -345,11 +345,11 @@ def test_work_order_expense_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as read_error:
             service.get_expense(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
                 expense_id=expense_id,
             )
@@ -359,11 +359,11 @@ def test_work_order_expense_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as list_error:
             service.list_expenses(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
             )
 
@@ -372,11 +372,11 @@ def test_work_order_expense_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as summary_error:
             service.get_summary(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
             )
 
@@ -385,11 +385,11 @@ def test_work_order_expense_cannot_cross_organization_boundary(
         with pytest.raises(HTTPException) as update_error:
             service.update_expense(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
                 expense_id=expense_id,
                 payload=WorkOrderExpenseUpdate(
@@ -398,7 +398,7 @@ def test_work_order_expense_cannot_cross_organization_boundary(
                     ),
                 ),
                 actor_user_id=(
-                    inventory_integration_data.actor_user_id
+                    tenant_integration_data.actor_user_id
                 ),
             )
 
@@ -409,15 +409,15 @@ def test_work_order_expense_cannot_cross_organization_boundary(
         ) as deactivate_error:
             service.deactivate_expense(
                 organization_id=(
-                    inventory_integration_data
+                    tenant_integration_data
                     .other_organization_id
                 ),
                 work_order_id=(
-                    inventory_integration_data.work_order_id
+                    tenant_integration_data.work_order_id
                 ),
                 expense_id=expense_id,
                 actor_user_id=(
-                    inventory_integration_data.actor_user_id
+                    tenant_integration_data.actor_user_id
                 ),
             )
 
@@ -425,10 +425,10 @@ def test_work_order_expense_cannot_cross_organization_boundary(
 
         original = service.get_expense(
             organization_id=(
-                inventory_integration_data.organization_id
+                tenant_integration_data.organization_id
             ),
             work_order_id=(
-                inventory_integration_data.work_order_id
+                tenant_integration_data.work_order_id
             ),
             expense_id=expense_id,
         )
@@ -438,7 +438,7 @@ def test_work_order_expense_cannot_cross_organization_boundary(
 
 def test_workforce_responsibility_update_persists_and_is_tenant_scoped(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """Persist responsibility changes and prevent cross-tenant updates."""
 
@@ -448,7 +448,7 @@ def test_workforce_responsibility_update_persists_and_is_tenant_scoped(
     from app.services.work_order_service import WorkOrderService
     from app.services.workforce_service import WorkforceService
 
-    data = inventory_integration_data
+    data = tenant_integration_data
     token = uuid.uuid4().hex[:10]
 
     with integration_session_factory() as db:

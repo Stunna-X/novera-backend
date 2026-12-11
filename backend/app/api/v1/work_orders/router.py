@@ -16,6 +16,7 @@ from fastapi import (
     Response,
     status,
 )
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -40,6 +41,7 @@ from app.schemas.work_order_activity import (
 from app.services.work_order_activity_service import (
     WorkOrderActivityService,
 )
+from app.services.document_pdf_service import DocumentPDFService
 from app.services.work_order_service import WorkOrderService
 
 
@@ -160,6 +162,38 @@ def get_work_order(
         organization_id=context.organization.id,
         work_order_id=work_order_id,
         include_inactive=include_inactive,
+    )
+
+
+@router.get(
+    "/{work_order_id}/report.pdf",
+    summary="Download work-order report PDF",
+)
+def download_work_order_report_pdf(
+    work_order_id: uuid.UUID,
+    context: OrganizationContext = Depends(
+        require_permission("work_orders.read")
+    ),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """
+    Download a customer-facing PDF report for one active work order.
+    """
+
+    service = DocumentPDFService(db)
+    pdf_bytes, filename = service.build_work_order_report_pdf(
+        organization_id=context.organization.id,
+        work_order_id=work_order_id,
+    )
+
+    return StreamingResponse(
+        iter([pdf_bytes]),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{filename}"'
+            ),
+        },
     )
 
 

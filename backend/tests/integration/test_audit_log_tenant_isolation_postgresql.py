@@ -53,7 +53,7 @@ def _assert_not_found(
 
 def test_audit_logs_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     Foreign organizations must not read or export audit records.
@@ -62,13 +62,13 @@ def test_audit_logs_cannot_cross_organization_boundary(
     token = uuid.uuid4().hex
 
     primary_organization_id = (
-        inventory_integration_data.organization_id
+        tenant_integration_data.organization_id
     )
     foreign_organization_id = (
-        inventory_integration_data.other_organization_id
+        tenant_integration_data.other_organization_id
     )
     actor_user_id = (
-        inventory_integration_data.actor_user_id
+        tenant_integration_data.actor_user_id
     )
 
     primary_entity_id = uuid.uuid4()

@@ -35,6 +35,8 @@ from app.repositories.work_order_checklist import (
 )
 from app.services.auto_notification_service import AutoNotificationService
 from app.services.auto_audit_service import AutoAuditService
+from app.schemas.scheduling import ScheduleConflictCheckSchema
+from app.services.scheduling_service import SchedulingService
 from app.schemas.work_order import (
     ChangeWorkOrderStatusSchema,
     CreateWorkOrderSchema,
@@ -1167,16 +1169,10 @@ class WorkOrderService:
                 detail="Active asset not found.",
             )
 
-        if asset.status in {
-            "unavailable",
-            "retired",
-        }:
+        if asset.status == "maintenance":
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    "Unavailable or retired assets "
-                    "cannot be assigned."
-                ),
+                detail="Assets in maintenance cannot be assigned.",
             )
 
         existing_assignment = (
@@ -1187,6 +1183,36 @@ class WorkOrderService:
         )
 
         if existing_assignment is None:
+            if (
+                work_order.scheduled_start is not None
+                and work_order.scheduled_end is not None
+            ):
+                conflicts = SchedulingService(
+                    self.db
+                ).check_conflicts(
+                    organization_id=organization_id,
+                    payload=ScheduleConflictCheckSchema(
+                        scheduled_start=work_order.scheduled_start,
+                        scheduled_end=work_order.scheduled_end,
+                        asset_ids=[asset.id],
+                        exclude_work_order_id=work_order.id,
+                    ),
+                )
+
+                has_asset_conflicts = any(
+                    conflict.conflict_type == "asset"
+                    for conflict in conflicts.conflicts
+                )
+
+                if has_asset_conflicts:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail=(
+                            "This asset is already reserved "
+                            "for another work order during this period."
+                        ),
+                    )
+
             assignment = WorkOrderAssetAssignment(
                 work_order_id=work_order.id,
                 asset_id=asset.id,

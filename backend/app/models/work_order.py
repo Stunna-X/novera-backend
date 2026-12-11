@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     )
     from app.models.work_order_expense import WorkOrderExpense
     from app.models.work_order_note import WorkOrderNote
+    from app.models.work_order_site_material import WorkOrderSiteMaterial
     from app.models.workforce_profile import WorkforceProfile
 
 
@@ -282,6 +283,15 @@ class WorkOrder(BaseModel):
         ),
     )
 
+    site_materials: Mapped[
+        list["WorkOrderSiteMaterial"]
+    ] = relationship(
+        "WorkOrderSiteMaterial",
+        back_populates="work_order",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="WorkOrderSiteMaterial.created_at, WorkOrderSiteMaterial.id",
+    )
     activities: Mapped[
         list["WorkOrderActivity"]
     ] = relationship(

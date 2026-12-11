@@ -177,7 +177,6 @@ class DashboardAssetMetric(BaseModel):
     name: str
     asset_type: str
     status: str
-    condition: str
     open_assignment_count: int = Field(ge=0)
 
 

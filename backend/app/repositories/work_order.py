@@ -428,8 +428,7 @@ class WorkOrderRepository(
         """
 
         self.db.add(assignment)
-        self.db.commit()
-        self.db.refresh(assignment)
+        self.db.flush()
 
         return assignment
 
@@ -442,4 +441,4 @@ class WorkOrderRepository(
         """
 
         self.db.delete(assignment)
-        self.db.commit()
+        self.db.flush()

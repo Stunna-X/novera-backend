@@ -47,7 +47,7 @@ def _assert_not_found(
 
 def test_closeout_cannot_cross_organization_boundary(
     integration_session_factory: sessionmaker[Session],
-    inventory_integration_data: TenantIntegrationData,
+    tenant_integration_data: TenantIntegrationData,
 ) -> None:
     """
     A foreign organization must not access a work-order closeout.
@@ -67,16 +67,16 @@ def test_closeout_cannot_cross_organization_boundary(
     )
 
     primary_organization_id = (
-        inventory_integration_data.organization_id
+        tenant_integration_data.organization_id
     )
     foreign_organization_id = (
-        inventory_integration_data.other_organization_id
+        tenant_integration_data.other_organization_id
     )
     actor_user_id = (
-        inventory_integration_data.actor_user_id
+        tenant_integration_data.actor_user_id
     )
     work_order_id = (
-        inventory_integration_data.work_order_id
+        tenant_integration_data.work_order_id
     )
 
     with integration_session_factory() as db:
