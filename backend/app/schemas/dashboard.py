@@ -189,6 +189,7 @@ class DashboardTeamResponse(BaseModel):
     generated_at: datetime
 
     active_workforce_count: int = Field(ge=0)
+    available_workforce_count: int = Field(ge=0)
     active_asset_count: int = Field(ge=0)
     available_asset_count: int = Field(ge=0)
 

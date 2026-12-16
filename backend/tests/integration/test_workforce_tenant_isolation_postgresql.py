@@ -14,6 +14,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.models.organization import Organization
+from app.models.work_order import WorkOrder, WorkOrderWorkforceAssignment
 from app.models.workforce_profile import WorkforceProfile
 from app.schemas.workforce import (
     CreateWorkforceProfileSchema,
@@ -249,3 +250,134 @@ def test_workforce_profiles_cannot_cross_organization_boundary(
 
         assert unchanged_foreign_profile.job_title == foreign_job_title
         assert unchanged_foreign_profile.is_active is True
+
+
+def test_available_only_filters_profiles_and_preserves_filtered_total(
+    integration_session_factory: sessionmaker[Session],
+    tenant_integration_data,
+) -> None:
+    """Availability excludes profiles assigned to open work orders."""
+
+    with integration_session_factory() as db:
+        service = WorkforceService(db)
+        organization_id = tenant_integration_data.organization_id
+
+        active_profiles = [
+            service.create_profile(
+                organization_id=organization_id,
+                payload=CreateWorkforceProfileSchema(
+                    full_name=f"Technician {index}",
+                    status="active",
+                ),
+            )
+            for index in range(4)
+        ]
+
+        unavailable_profiles = [
+            service.create_profile(
+                organization_id=organization_id,
+                payload=CreateWorkforceProfileSchema(
+                    full_name="Inactive Technician",
+                    status="active",
+                ),
+            ),
+            service.create_profile(
+                organization_id=organization_id,
+                payload=CreateWorkforceProfileSchema(
+                    full_name="Technician On Leave",
+                    status="active",
+                ),
+            ),
+            service.create_profile(
+                organization_id=organization_id,
+                payload=CreateWorkforceProfileSchema(
+                    full_name="Suspended Technician",
+                    status="active",
+                ),
+            ),
+        ]
+
+        for profile, profile_status in zip(
+            unavailable_profiles,
+            ("inactive", "on_leave", "suspended"),
+            strict=True,
+        ):
+            service.update_profile(
+                organization_id=organization_id,
+                profile_id=profile.id,
+                payload=UpdateWorkforceProfileSchema(status=profile_status),
+            )
+
+        open_work_order = db.get(
+            WorkOrder,
+            tenant_integration_data.work_order_id,
+        )
+        completed_work_order = db.get(
+            WorkOrder,
+            tenant_integration_data.second_work_order_id,
+        )
+
+        assert open_work_order is not None
+        assert completed_work_order is not None
+
+        completed_work_order.status = "completed"
+
+        cancelled_work_order = WorkOrder(
+            organization_id=organization_id,
+            customer_id=completed_work_order.customer_id,
+            work_order_number=f"TEST-CANCELLED-{uuid.uuid4().hex[:10]}",
+            title="Cancelled assignment test",
+            status="cancelled",
+            priority="normal",
+        )
+        db.add(cancelled_work_order)
+        db.flush()
+
+        db.add_all(
+            [
+                WorkOrderWorkforceAssignment(
+                    work_order_id=open_work_order.id,
+                    workforce_profile_id=active_profiles[0].id,
+                ),
+                WorkOrderWorkforceAssignment(
+                    work_order_id=completed_work_order.id,
+                    workforce_profile_id=active_profiles[1].id,
+                ),
+                WorkOrderWorkforceAssignment(
+                    work_order_id=cancelled_work_order.id,
+                    workforce_profile_id=active_profiles[2].id,
+                ),
+            ]
+        )
+        db.flush()
+
+        result = service.list_profiles(
+            organization_id=organization_id,
+            skip=0,
+            limit=1,
+            include_inactive=True,
+            available_only=True,
+        )
+
+        assert result.total == 3
+        assert len(result.items) == 1
+        assert result.items[0].id in {
+            active_profiles[1].id,
+            active_profiles[2].id,
+            active_profiles[3].id,
+        }
+
+        all_available = service.list_profiles(
+            organization_id=organization_id,
+            include_inactive=True,
+            available_only=True,
+        )
+
+        assert all_available.total == 3
+        assert {
+            profile.id for profile in all_available.items
+        } == {
+            active_profiles[1].id,
+            active_profiles[2].id,
+            active_profiles[3].id,
+        }

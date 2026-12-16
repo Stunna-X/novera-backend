@@ -518,6 +518,15 @@ class MembershipService:
             )
         )
 
+        if requester_membership.id == target_membership.id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "You cannot remove your own "
+                    "organization membership."
+                ),
+            )
+
         target_role_name = (
             self._normalized_role_name(
                 target_membership.role

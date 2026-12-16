@@ -12,6 +12,10 @@ import uuid
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.models.work_order import (
+    WorkOrder,
+    WorkOrderWorkforceAssignment,
+)
 from app.models.workforce_profile import WorkforceProfile
 from app.repositories.base import BaseRepository
 
@@ -39,6 +43,7 @@ class WorkforceRepository(
         search: str | None = None,
         status_filter: str | None = None,
         include_inactive: bool = False,
+        available_only: bool = False,
     ):
         """
         Build a consistently filtered organization query.
@@ -60,6 +65,40 @@ class WorkforceRepository(
             query = query.filter(
                 WorkforceProfile.status
                 == status_filter
+            )
+
+        if available_only:
+            open_assignment = (
+                self.db.query(
+                    WorkOrderWorkforceAssignment.id
+                )
+                .join(
+                    WorkOrder,
+                    WorkOrder.id
+                    == WorkOrderWorkforceAssignment.work_order_id,
+                )
+                .filter(
+                    WorkOrderWorkforceAssignment.workforce_profile_id
+                    == WorkforceProfile.id,
+                    WorkOrder.organization_id == organization_id,
+                    WorkOrder.is_active.is_(True),
+                    WorkOrder.status.in_(
+                        {
+                            "draft",
+                            "scheduled",
+                            "dispatched",
+                            "in_progress",
+                            "on_hold",
+                        }
+                    ),
+                )
+                .exists()
+            )
+
+            query = query.filter(
+                WorkforceProfile.is_active.is_(True),
+                WorkforceProfile.status == "active",
+                ~open_assignment,
             )
 
         normalized_search = (
@@ -125,6 +164,7 @@ class WorkforceRepository(
         search: str | None = None,
         status_filter: str | None = None,
         include_inactive: bool = False,
+        available_only: bool = False,
     ) -> list[WorkforceProfile]:
         """Retrieve organization workforce profiles."""
 
@@ -133,6 +173,7 @@ class WorkforceRepository(
             search=search,
             status_filter=status_filter,
             include_inactive=include_inactive,
+            available_only=available_only,
         )
 
         return (
@@ -152,6 +193,7 @@ class WorkforceRepository(
         search: str | None = None,
         status_filter: str | None = None,
         include_inactive: bool = False,
+        available_only: bool = False,
     ) -> int:
         """Count organization workforce profiles."""
 
@@ -160,6 +202,7 @@ class WorkforceRepository(
             search=search,
             status_filter=status_filter,
             include_inactive=include_inactive,
+            available_only=available_only,
         )
 
         return (

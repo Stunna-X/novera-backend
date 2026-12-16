@@ -134,6 +134,7 @@ class WorkforceService:
         search: str | None = None,
         status_filter: str | None = None,
         include_inactive: bool = False,
+        available_only: bool = False,
     ) -> WorkforceProfileListResponse:
         """List organization workforce profiles."""
 
@@ -144,6 +145,7 @@ class WorkforceService:
             search=search,
             status_filter=status_filter,
             include_inactive=include_inactive,
+            available_only=available_only,
         )
 
         total = self.workforce.count_for_organization(
@@ -151,6 +153,7 @@ class WorkforceService:
             search=search,
             status_filter=status_filter,
             include_inactive=include_inactive,
+            available_only=available_only,
         )
 
         return WorkforceProfileListResponse(
@@ -223,6 +226,9 @@ class WorkforceService:
                 field_value,
             )
 
+        if "status" in update_data:
+            profile.is_active = update_data["status"] != "inactive"
+
         updated_profile = self.workforce.update_profile(
             profile
         )
@@ -256,7 +262,10 @@ class WorkforceService:
             include_inactive=True,
         )
 
-        if not profile.is_active:
+        if (
+            not profile.is_active
+            or profile.status == "inactive"
+        ):
             profile = self.workforce.reactivate_profile(
                 profile
             )
