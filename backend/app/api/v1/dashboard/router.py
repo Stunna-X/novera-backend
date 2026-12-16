@@ -47,7 +47,7 @@ def get_dashboard_overview(
     Return high-level operational, quote, closeout, and invoice metrics.
 
     Requires:
-    - work_orders.read
+    - dashboard.read
     """
 
     service = DashboardService(db)
@@ -85,7 +85,7 @@ def get_work_order_dashboard(
     Return status counts, priority counts, upcoming jobs, and recent completions.
 
     Requires:
-    - work_orders.read
+    - dashboard.read
     """
 
     service = DashboardService(db)
@@ -113,7 +113,7 @@ def get_finance_dashboard(
     Return quote and invoice financial metrics.
 
     Requires:
-    - work_orders.read
+    - dashboard.read
     """
 
     service = DashboardService(db)
@@ -143,7 +143,7 @@ def get_team_dashboard(
     Return workforce and asset availability and workload metrics.
 
     Requires:
-    - work_orders.read
+    - dashboard.read
     """
 
     service = DashboardService(db)

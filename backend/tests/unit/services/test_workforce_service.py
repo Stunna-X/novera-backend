@@ -189,8 +189,19 @@ def test_update_profile_preserves_omitted_fields(
     service.workforce.update_profile.assert_called_once_with(profile)
 
 
-def test_update_profile_changes_only_supplied_status(
+@pytest.mark.parametrize(
+    ("status", "expected_is_active"),
+    [
+        ("active", True),
+        ("inactive", False),
+        ("on_leave", True),
+        ("suspended", True),
+    ],
+)
+def test_update_profile_keeps_status_and_active_flag_consistent(
     service: WorkforceService,
+    status: str,
+    expected_is_active: bool,
 ) -> None:
     profile = make_profile()
     service._get_profile_or_404 = MagicMock(return_value=profile)
@@ -199,13 +210,35 @@ def test_update_profile_changes_only_supplied_status(
     response = service.update_profile(
         organization_id=profile.organization_id,
         profile_id=profile.id,
-        payload=UpdateWorkforceProfileSchema(status="inactive"),
+        payload=UpdateWorkforceProfileSchema(status=status),
     )
 
-    assert profile.status == "inactive"
-    assert profile.is_active is True
-    assert response.status == "inactive"
+    assert profile.status == status
+    assert profile.is_active is expected_is_active
+    assert response.status == status
+    assert response.is_active is expected_is_active
+
+
+def test_reactivate_profile_repairs_inconsistent_status(
+    service: WorkforceService,
+) -> None:
+    profile = make_profile(is_active=True, status="inactive")
+    reactivated_profile = make_profile(
+        organization_id=profile.organization_id,
+        is_active=True,
+        status="active",
+    )
+    service._get_profile_or_404 = MagicMock(return_value=profile)
+    service.workforce.reactivate_profile.return_value = reactivated_profile
+
+    response = service.reactivate_profile(
+        organization_id=profile.organization_id,
+        profile_id=profile.id,
+    )
+
+    service.workforce.reactivate_profile.assert_called_once_with(profile)
     assert response.is_active is True
+    assert response.status == "active"
 
 
 @pytest.mark.parametrize(
@@ -289,3 +322,56 @@ def test_reactivate_profile_does_not_repeat_active_transition(
 
     service.workforce.reactivate_profile.assert_not_called()
     assert response.is_active is True
+
+
+@pytest.mark.parametrize("status", ["on_leave", "suspended"])
+def test_reactivate_profile_preserves_non_inactive_status(
+    service: WorkforceService,
+    status: str,
+) -> None:
+    profile = make_profile(is_active=True, status=status)
+    service._get_profile_or_404 = MagicMock(return_value=profile)
+
+    response = service.reactivate_profile(
+        organization_id=profile.organization_id,
+        profile_id=profile.id,
+    )
+
+    service.workforce.reactivate_profile.assert_not_called()
+    assert response.is_active is True
+    assert response.status == status
+
+
+def test_list_profiles_passes_available_filter_to_repository(
+    service: WorkforceService,
+) -> None:
+    organization_id = uuid.uuid4()
+    service.workforce.list_for_organization.return_value = []
+    service.workforce.count_for_organization.return_value = 0
+
+    response = service.list_profiles(
+        organization_id=organization_id,
+        available_only=True,
+        include_inactive=True,
+    )
+
+    assert response.items == []
+    assert response.total == 0
+
+    service.workforce.list_for_organization.assert_called_once_with(
+        organization_id=organization_id,
+        skip=0,
+        limit=100,
+        search=None,
+        status_filter=None,
+        include_inactive=True,
+        available_only=True,
+    )
+
+    service.workforce.count_for_organization.assert_called_once_with(
+        organization_id=organization_id,
+        search=None,
+        status_filter=None,
+        include_inactive=True,
+        available_only=True,
+    )

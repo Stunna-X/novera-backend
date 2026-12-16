@@ -711,11 +711,116 @@ class DashboardService:
             or 0
         )
 
+        # Group open assignments once for the whole organization.
+        open_assignment_rows = (
+            self.db.query(
+                WorkOrderWorkforceAssignment.workforce_profile_id,
+                func.count(
+                    WorkOrderWorkforceAssignment.id
+                ).label("assignment_count"),
+            )
+            .join(
+                WorkOrder,
+                WorkOrder.id
+                == WorkOrderWorkforceAssignment.work_order_id,
+            )
+            .filter(
+                WorkOrder.organization_id == organization_id,
+                WorkOrder.is_active.is_(True),
+                WorkOrder.status.in_(
+                    self.ACTIVE_WORK_ORDER_STATUSES
+                ),
+            )
+            .group_by(
+                WorkOrderWorkforceAssignment.workforce_profile_id
+            )
+            .all()
+        )
+
+        open_assignment_counts = {
+            profile_id: int(count or 0)
+            for profile_id, count in open_assignment_rows
+        }
+
+        # Completed assignments retain the existing 30-day rule.
+        completed_assignment_rows = (
+            self.db.query(
+                WorkOrderWorkforceAssignment.workforce_profile_id,
+                func.count(
+                    WorkOrderWorkforceAssignment.id
+                ).label("assignment_count"),
+            )
+            .join(
+                WorkOrder,
+                WorkOrder.id
+                == WorkOrderWorkforceAssignment.work_order_id,
+            )
+            .filter(
+                WorkOrder.organization_id == organization_id,
+                WorkOrder.is_active.is_(True),
+                WorkOrder.status == "completed",
+                WorkOrder.actual_end.is_not(None),
+                WorkOrder.actual_end >= last_30_days,
+            )
+            .group_by(
+                WorkOrderWorkforceAssignment.workforce_profile_id
+            )
+            .all()
+        )
+
+        completed_assignment_counts = {
+            profile_id: int(count or 0)
+            for profile_id, count in completed_assignment_rows
+        }
+
+        # Availability is organization-wide and is not affected by limit.
+        open_profile_assignments = (
+            self.db.query(
+                WorkOrderWorkforceAssignment.workforce_profile_id.label(
+                    "workforce_profile_id"
+                )
+            )
+            .join(
+                WorkOrder,
+                WorkOrder.id
+                == WorkOrderWorkforceAssignment.work_order_id,
+            )
+            .filter(
+                WorkOrder.organization_id == organization_id,
+                WorkOrder.is_active.is_(True),
+                WorkOrder.status.in_(
+                    self.ACTIVE_WORK_ORDER_STATUSES
+                ),
+            )
+            .group_by(
+                WorkOrderWorkforceAssignment.workforce_profile_id
+            )
+            .subquery()
+        )
+
+        available_workforce_count = int(
+            self.db.query(
+                func.count(WorkforceProfile.id)
+            )
+            .outerjoin(
+                open_profile_assignments,
+                open_profile_assignments.c.workforce_profile_id
+                == WorkforceProfile.id,
+            )
+            .filter(
+                WorkforceProfile.organization_id == organization_id,
+                WorkforceProfile.is_active.is_(True),
+                WorkforceProfile.status == "active",
+                open_profile_assignments.c.workforce_profile_id.is_(None),
+            )
+            .scalar()
+            or 0
+        )
+
         profiles = (
             self.db.query(WorkforceProfile)
             .filter(
-                WorkforceProfile.organization_id
-                == organization_id,
+                WorkforceProfile.organization_id == organization_id,
                 WorkforceProfile.is_active.is_(True),
             )
             .order_by(
@@ -731,68 +836,6 @@ class DashboardService:
         ] = []
 
         for profile in profiles:
-            open_assignment_count = int(
-                self.db.query(
-                    func.count(
-                        WorkOrderWorkforceAssignment.id
-                    )
-                )
-                .join(
-                    WorkOrder,
-                    WorkOrder.id
-                    == (
-                        WorkOrderWorkforceAssignment
-                        .work_order_id
-                    ),
-                )
-                .filter(
-                    WorkOrder.organization_id
-                    == organization_id,
-                    WorkOrder.is_active.is_(True),
-                    WorkOrder.status.in_(
-                        self.ACTIVE_WORK_ORDER_STATUSES
-                    ),
-                    (
-                        WorkOrderWorkforceAssignment
-                        .workforce_profile_id
-                    )
-                    == profile.id,
-                )
-                .scalar()
-                or 0
-            )
-
-            completed_assignment_count = int(
-                self.db.query(
-                    func.count(
-                        WorkOrderWorkforceAssignment.id
-                    )
-                )
-                .join(
-                    WorkOrder,
-                    WorkOrder.id
-                    == (
-                        WorkOrderWorkforceAssignment
-                        .work_order_id
-                    ),
-                )
-                .filter(
-                    WorkOrder.organization_id
-                    == organization_id,
-                    WorkOrder.is_active.is_(True),
-                    WorkOrder.status == "completed",
-                    WorkOrder.actual_end.is_not(None),
-                    WorkOrder.actual_end >= last_30_days,
-                    (
-                        WorkOrderWorkforceAssignment
-                        .workforce_profile_id
-                    )
-                    == profile.id,
-                )
-                .scalar()
-                or 0
-            )
-
             workforce_metrics.append(
                 DashboardTeamMemberMetric(
                     workforce_profile_id=profile.id,
@@ -800,10 +843,10 @@ class DashboardService:
                     job_title=profile.job_title,
                     status=profile.status,
                     open_assignment_count=(
-                        open_assignment_count
+                        open_assignment_counts.get(profile.id, 0)
                     ),
                     completed_assignment_count=(
-                        completed_assignment_count
+                        completed_assignment_counts.get(profile.id, 0)
                     ),
                 )
             )
@@ -890,6 +933,7 @@ class DashboardService:
             organization_id=organization_id,
             generated_at=now,
             active_workforce_count=active_workforce_count,
+            available_workforce_count=available_workforce_count,
             active_asset_count=active_asset_count,
             available_asset_count=available_asset_count,
             workforce=workforce_metrics,

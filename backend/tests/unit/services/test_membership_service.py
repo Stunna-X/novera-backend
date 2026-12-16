@@ -420,3 +420,100 @@ def test_sole_owner_cannot_remove_self(
 
     assert exc_info.value.status_code == 409
     service.memberships.delete_membership.assert_not_called()
+
+
+def test_owner_cannot_remove_self_when_another_owner_exists(
+    service: MembershipService,
+) -> None:
+    organization_id = uuid.uuid4()
+    current_user = make_user()
+    owner_membership = make_membership(
+        "Owner",
+        organization_id=organization_id,
+    )
+
+    service._get_requester_membership = MagicMock(
+        return_value=owner_membership
+    )
+    service._get_target_membership_or_404 = MagicMock(
+        return_value=owner_membership
+    )
+    service._count_owners = MagicMock(return_value=2)
+
+    with pytest.raises(HTTPException) as exc_info:
+        service.remove_member(
+            organization_id=organization_id,
+            membership_id=owner_membership.id,
+            current_user=current_user,
+        )
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail == (
+        "You cannot remove your own organization membership."
+    )
+    service.memberships.delete_membership.assert_not_called()
+
+
+def test_non_owner_cannot_remove_self(
+    service: MembershipService,
+) -> None:
+    organization_id = uuid.uuid4()
+    current_user = make_user()
+    member = make_membership(
+        "Supervisor",
+        organization_id=organization_id,
+    )
+
+    service._get_requester_membership = MagicMock(
+        return_value=member
+    )
+    service._get_target_membership_or_404 = MagicMock(
+        return_value=member
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        service.remove_member(
+            organization_id=organization_id,
+            membership_id=member.id,
+            current_user=current_user,
+        )
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail == (
+        "You cannot remove your own organization membership."
+    )
+    service.memberships.delete_membership.assert_not_called()
+
+
+def test_owner_can_remove_another_owner_when_two_owners_exist(
+    service: MembershipService,
+) -> None:
+    organization_id = uuid.uuid4()
+    current_user = make_user()
+
+    requester_membership = make_membership(
+        "Owner",
+        organization_id=organization_id,
+    )
+    target_membership = make_membership(
+        "Owner",
+        organization_id=organization_id,
+    )
+
+    service._get_requester_membership = MagicMock(
+        return_value=requester_membership
+    )
+    service._get_target_membership_or_404 = MagicMock(
+        return_value=target_membership
+    )
+    service._count_owners = MagicMock(return_value=2)
+
+    service.remove_member(
+        organization_id=organization_id,
+        membership_id=target_membership.id,
+        current_user=current_user,
+    )
+
+    service.memberships.delete_membership.assert_called_once_with(
+        target_membership
+    )

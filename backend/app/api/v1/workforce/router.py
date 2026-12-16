@@ -89,6 +89,9 @@ def list_workforce_profiles(
     include_inactive: bool = Query(
         default=False,
     ),
+    available_only: bool = Query(
+        default=False,
+    ),
     context: OrganizationContext = Depends(
         require_permission("workforce.read")
     ),
@@ -105,6 +108,7 @@ def list_workforce_profiles(
         search=search,
         status_filter=workforce_status,
         include_inactive=include_inactive,
+        available_only=available_only,
     )
 
 
