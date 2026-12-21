@@ -131,6 +131,7 @@ class UpdateWorkforceProfileSchema(BaseModel):
         "phone",
         mode="before",
     )
+
     @classmethod
     def normalize_optional_text(cls, value: object) -> object:
         """Convert blank optional strings to None."""

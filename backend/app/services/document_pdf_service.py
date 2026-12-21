@@ -236,7 +236,6 @@ class DocumentPDFService:
             ("Job site", site_name),
             ("Site address", site_address),
             ("Job type", work_order.job_type),
-            ("Customer reference", work_order.customer_reference),
             ("Priority", work_order.priority),
             (
                 "Status",

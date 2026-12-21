@@ -7,7 +7,9 @@ Contains database operations for refresh-token sessions.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.refresh_token import RefreshToken
@@ -47,6 +49,43 @@ class RefreshTokenRepository(BaseRepository[RefreshToken]):
         """
 
         return self.create(token)
+
+    def add_token(
+        self,
+        token: RefreshToken,
+    ) -> RefreshToken:
+        """Add a refresh-token record without committing."""
+
+        self.db.add(token)
+        return token
+
+    def claim_active_token(
+        self,
+        token_hash: str,
+        now: datetime,
+    ) -> int:
+        """
+        Atomically revoke an active, unexpired token.
+
+        Returns the number of rows claimed. A result of zero means
+        the token was already claimed, revoked, expired, or missing.
+
+        This method deliberately does not commit. The caller must
+        commit the claim together with creation of the replacement.
+        """
+
+        result = self.db.execute(
+            update(RefreshToken)
+            .where(
+                RefreshToken.token_hash == token_hash,
+                RefreshToken.revoked.is_(False),
+                RefreshToken.expires_at > now,
+            )
+            .values(revoked=True)
+            .execution_options(synchronize_session=False)
+        )
+
+        return int(result.rowcount or 0)
 
     def revoke(
         self,

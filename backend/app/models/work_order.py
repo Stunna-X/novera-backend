@@ -142,11 +142,6 @@ class WorkOrder(BaseModel):
         nullable=True,
     )
 
-    customer_reference: Mapped[str | None] = mapped_column(
-        String(100),
-        nullable=True,
-    )
-
     priority: Mapped[str] = mapped_column(
         String(20),
         nullable=False,

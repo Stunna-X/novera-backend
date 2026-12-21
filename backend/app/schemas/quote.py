@@ -587,11 +587,6 @@ class QuoteConvertRequest(BaseModel):
         max_length=100,
     )
 
-    customer_reference: str | None = Field(
-        default=None,
-        max_length=100,
-    )
-
     priority: WorkOrderPriority = "normal"
 
     scheduled_start: datetime | None = None
@@ -620,7 +615,6 @@ class QuoteConvertRequest(BaseModel):
     @field_validator(
         "description",
         "job_type",
-        "customer_reference",
         "instructions",
         mode="before",
     )

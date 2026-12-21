@@ -112,7 +112,6 @@ class WorkOrderService:
             title=work_order.title,
             description=work_order.description,
             job_type=work_order.job_type,
-            customer_reference=work_order.customer_reference,
             priority=work_order.priority,
             status=work_order.status,
             scheduled_start=work_order.scheduled_start,
@@ -222,6 +221,21 @@ class WorkOrderService:
             )
 
         return work_order
+
+    def _ensure_work_order_open_for_changes(
+        self,
+        work_order: WorkOrder,
+    ) -> None:
+        """Prevent changes to completed or cancelled work orders."""
+
+        if work_order.status in {"completed", "cancelled"}:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Completed or cancelled work orders "
+                    "cannot be edited."
+                ),
+            )
 
     def _get_customer_or_404(
         self,
@@ -609,17 +623,7 @@ class WorkOrderService:
             work_order_id=work_order_id,
         )
 
-        if work_order.status in {
-            "completed",
-            "cancelled",
-        }:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    "Completed or cancelled work orders "
-                    "cannot be edited."
-                ),
-            )
+        self._ensure_work_order_open_for_changes(work_order)
 
         update_data = payload.model_dump(
             exclude_unset=True
@@ -986,6 +990,8 @@ class WorkOrderService:
             organization_id=organization_id,
             work_order_id=work_order_id,
         )
+        self._ensure_work_order_open_for_changes(work_order)
+
 
         workforce_profile = (
             self.db.query(WorkforceProfile)
@@ -1093,6 +1099,8 @@ class WorkOrderService:
             organization_id=organization_id,
             work_order_id=work_order_id,
         )
+        self._ensure_work_order_open_for_changes(work_order)
+
 
         assignment = (
             self.work_orders.get_workforce_assignment(
@@ -1151,6 +1159,8 @@ class WorkOrderService:
             organization_id=organization_id,
             work_order_id=work_order_id,
         )
+        self._ensure_work_order_open_for_changes(work_order)
+
 
         asset = (
             self.db.query(Asset)
@@ -1272,6 +1282,8 @@ class WorkOrderService:
             organization_id=organization_id,
             work_order_id=work_order_id,
         )
+        self._ensure_work_order_open_for_changes(work_order)
+
 
         assignment = (
             self.work_orders.get_asset_assignment(
@@ -1317,6 +1329,8 @@ class WorkOrderService:
             organization_id=organization_id,
             work_order_id=work_order_id,
         )
+        self._ensure_work_order_open_for_changes(work_order)
+
 
         assignment = self.work_orders.get_workforce_assignment(
             work_order_id=work_order.id,

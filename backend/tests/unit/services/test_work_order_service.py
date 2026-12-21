@@ -22,7 +22,7 @@ def make_service() -> tuple[WorkOrderService, SimpleNamespace, SimpleNamespace]:
     db = MagicMock()
     service = WorkOrderService(db)
 
-    work_order = SimpleNamespace(id=uuid.uuid4())
+    work_order = SimpleNamespace(id=uuid.uuid4(), status="draft")
     workforce_profile = SimpleNamespace(
         id=uuid.uuid4(),
     )

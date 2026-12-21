@@ -108,11 +108,6 @@ class CreateWorkOrderSchema(BaseModel):
         max_length=100,
     )
 
-    customer_reference: str | None = Field(
-        default=None,
-        max_length=100,
-    )
-
     priority: WorkOrderPriority = "normal"
     status: WorkOrderStatus = "draft"
 
@@ -178,7 +173,6 @@ class CreateWorkOrderSchema(BaseModel):
     @field_validator(
         "description",
         "job_type",
-        "customer_reference",
         "instructions",
         mode="before",
     )
@@ -277,11 +271,6 @@ class UpdateWorkOrderSchema(BaseModel):
         max_length=100,
     )
 
-    customer_reference: str | None = Field(
-        default=None,
-        max_length=100,
-    )
-
     priority: WorkOrderPriority | None = None
 
     scheduled_start: datetime | None = None
@@ -362,7 +351,6 @@ class UpdateWorkOrderSchema(BaseModel):
     @field_validator(
         "description",
         "job_type",
-        "customer_reference",
         "instructions",
         "completion_notes",
         mode="before",
@@ -477,7 +465,6 @@ class WorkOrderResponse(BaseModel):
     title: str
     description: str | None
     job_type: str | None
-    customer_reference: str | None
 
     priority: WorkOrderPriority
     status: WorkOrderStatus

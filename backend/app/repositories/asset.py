@@ -13,6 +13,10 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.asset import Asset
+from app.models.work_order import (
+    WorkOrder,
+    WorkOrderAssetAssignment,
+)
 from app.repositories.base import BaseRepository
 
 
@@ -49,6 +53,36 @@ class AssetRepository(BaseRepository[Asset]):
 
         return query.first()
 
+    def _has_open_work_order_assignment(
+        self,
+        organization_id: uuid.UUID,
+    ):
+        """Return an EXISTS expression for an asset's open assignments."""
+
+        return (
+            self.db.query(WorkOrderAssetAssignment.id)
+            .join(
+                WorkOrder,
+                WorkOrder.id
+                == WorkOrderAssetAssignment.work_order_id,
+            )
+            .filter(
+                WorkOrderAssetAssignment.asset_id == Asset.id,
+                WorkOrder.organization_id == organization_id,
+                WorkOrder.is_active.is_(True),
+                WorkOrder.status.in_(
+                    {
+                        "draft",
+                        "scheduled",
+                        "dispatched",
+                        "in_progress",
+                        "on_hold",
+                    }
+                ),
+            )
+            .exists()
+        )
+
     def list_for_organization(
         self,
         organization_id: uuid.UUID,
@@ -80,6 +114,9 @@ class AssetRepository(BaseRepository[Asset]):
             query = query.filter(
                 Asset.status == "available",
                 Asset.is_active.is_(True),
+                ~self._has_open_work_order_assignment(
+                    organization_id
+                ),
             )
 
         normalized_search = search.strip() if search else None
@@ -132,6 +169,9 @@ class AssetRepository(BaseRepository[Asset]):
             query = query.filter(
                 Asset.status == "available",
                 Asset.is_active.is_(True),
+                ~self._has_open_work_order_assignment(
+                    organization_id
+                ),
             )
 
         normalized_search = search.strip() if search else None
