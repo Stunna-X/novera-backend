@@ -2098,10 +2098,6 @@ class QuoteService:
                     else quote.description
                 ),
                 job_type=payload.job_type,
-                customer_reference=(
-                    payload.customer_reference
-                    or quote.quote_number
-                ),
                 priority=payload.priority,
                 status="draft",
                 scheduled_start=(

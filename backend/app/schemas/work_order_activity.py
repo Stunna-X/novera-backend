@@ -18,6 +18,7 @@ WorkOrderActivityType = Literal[
     "updated",
     "status_changed",
     "workforce_assigned",
+    "workforce_responsibility_updated",
     "workforce_removed",
     "asset_assigned",
     "asset_removed",

@@ -450,22 +450,68 @@ def test_refresh_rotates_active_token(
         revoked=False,
         expires_at=datetime.now(UTC) + timedelta(days=1),
     )
+    replacement_record = SimpleNamespace(
+        user_id=user.id,
+        revoked=False,
+    )
     monkeypatch.setattr(
         auth_service_module,
         "verify_refresh_token",
         lambda token: {"sub": str(user.id)},
     )
     service.refresh_tokens.get_by_token_hash.return_value = stored_token
+    service.refresh_tokens.claim_active_token.return_value = 1
     service.users.get.return_value = user
-    service._create_tokens_for_user = MagicMock(
-        return_value=token_response()
+    service._build_tokens_for_user = MagicMock(
+        return_value=(token_response(), replacement_record)
     )
 
     result = service.refresh("refresh-token")
 
-    service.refresh_tokens.revoke.assert_called_once_with(stored_token)
-    service._create_tokens_for_user.assert_called_once_with(user)
+    service.refresh_tokens.claim_active_token.assert_called_once()
+    service._build_tokens_for_user.assert_called_once_with(user)
+    service.refresh_tokens.add_token.assert_called_once_with(
+        replacement_record
+    )
+    service.db.commit.assert_called_once_with()
+    service.db.rollback.assert_not_called()
+    service.refresh_tokens.revoke.assert_not_called()
     assert result == token_response()
+
+
+def test_refresh_rolls_back_claim_when_replacement_creation_fails(
+    service: AuthService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = make_user()
+    stored_token = SimpleNamespace(
+        user_id=user.id,
+        revoked=False,
+        expires_at=datetime.now(UTC) + timedelta(days=1),
+    )
+    monkeypatch.setattr(
+        auth_service_module,
+        "verify_refresh_token",
+        lambda token: {"sub": str(user.id)},
+    )
+    service.refresh_tokens.get_by_token_hash.return_value = stored_token
+    service.refresh_tokens.claim_active_token.return_value = 1
+    service.users.get.return_value = user
+    service._build_tokens_for_user = MagicMock(
+        side_effect=RuntimeError("replacement creation failed")
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="replacement creation failed",
+    ):
+        service.refresh("refresh-token")
+
+    service.refresh_tokens.claim_active_token.assert_called_once()
+    service.db.rollback.assert_called_once_with()
+    service.db.commit.assert_not_called()
+    service.refresh_tokens.add_token.assert_not_called()
+    service.refresh_tokens.revoke.assert_not_called()
 
 
 def test_logout_revokes_known_active_token(

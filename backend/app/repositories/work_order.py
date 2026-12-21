@@ -179,9 +179,6 @@ class WorkOrderRepository(
                     WorkOrder.title.ilike(pattern),
                     WorkOrder.description.ilike(pattern),
                     WorkOrder.job_type.ilike(pattern),
-                    WorkOrder.customer_reference.ilike(
-                        pattern
-                    ),
                 )
             )
 
@@ -262,9 +259,6 @@ class WorkOrderRepository(
                     WorkOrder.title.ilike(pattern),
                     WorkOrder.description.ilike(pattern),
                     WorkOrder.job_type.ilike(pattern),
-                    WorkOrder.customer_reference.ilike(
-                        pattern
-                    ),
                 )
             )
 

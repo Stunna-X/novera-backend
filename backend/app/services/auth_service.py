@@ -94,10 +94,16 @@ class AuthService:
                 detail="This account is inactive.",
             )
 
-    def _create_tokens_for_user(
+    def _build_tokens_for_user(
         self,
         user: User,
-    ) -> dict[str, str]:
+    ) -> tuple[dict[str, str], RefreshToken]:
+        """
+        Build authentication tokens and their refresh-token record.
+
+        Does not persist the refresh-token record.
+        """
+
         access_token = create_access_token(
             {
                 "sub": str(user.id),
@@ -136,15 +142,31 @@ class AuthService:
             expires_at=expires_at,
         )
 
-        self.refresh_tokens.create_token(
-            refresh_token_record,
-        )
-
-        return {
+        tokens = {
             "access_token": access_token,
             "refresh_token": refresh_token,
             "token_type": "Bearer",
         }
+
+        return tokens, refresh_token_record
+
+    def _create_tokens_for_user(
+        self,
+        user: User,
+    ) -> dict[str, str]:
+        """
+        Create and persist authentication tokens for a user.
+
+        Used by registration and login.
+        """
+
+        tokens, refresh_token_record = self._build_tokens_for_user(user)
+
+        self.refresh_tokens.create_token(
+            refresh_token_record,
+        )
+
+        return tokens
 
     def register(
         self,
@@ -207,6 +229,10 @@ class AuthService:
         self,
         refresh_token: str,
     ) -> dict[str, str]:
+        """
+        Rotate a refresh token atomically.
+        """
+
         payload = verify_refresh_token(refresh_token)
 
         if payload is None:
@@ -217,13 +243,9 @@ class AuthService:
         if not subject:
             raise self._unauthorized()
 
-        token_hash = self._hash_refresh_token(
-            refresh_token,
-        )
+        token_hash = self._hash_refresh_token(refresh_token)
 
-        stored_token = self.refresh_tokens.get_by_token_hash(
-            token_hash,
-        )
+        stored_token = self.refresh_tokens.get_by_token_hash(token_hash)
 
         if stored_token is None:
             raise self._unauthorized(
@@ -237,19 +259,18 @@ class AuthService:
             self.refresh_tokens.revoke_all_for_user(
                 stored_token.user_id,
             )
-
             raise self._unauthorized(
                 "Refresh token has already been revoked.",
             )
 
-        if stored_token.expires_at <= datetime.now(UTC):
+        now = datetime.now(UTC)
+
+        if stored_token.expires_at <= now:
             raise self._unauthorized(
                 "Refresh token has expired.",
             )
 
-        user = self.users.get(
-            stored_token.user_id,
-        )
+        user = self.users.get(stored_token.user_id)
 
         if user is None:
             raise self._unauthorized(
@@ -259,16 +280,59 @@ class AuthService:
         try:
             self._validate_user_status(user)
         except HTTPException:
-            self.refresh_tokens.revoke_all_for_user(
-                user.id,
-            )
+            self.refresh_tokens.revoke_all_for_user(user.id)
             raise
 
-        self.refresh_tokens.revoke(
-            stored_token,
+        claimed_count = self.refresh_tokens.claim_active_token(
+            token_hash,
+            now,
         )
 
-        return self._create_tokens_for_user(user)
+        if claimed_count != 1:
+            self.db.rollback()
+
+            current_token = self.refresh_tokens.get_by_token_hash(
+                token_hash,
+            )
+
+            if current_token is None:
+                raise self._unauthorized(
+                    "Refresh token was not found.",
+                )
+
+            if str(current_token.user_id) != str(subject):
+                raise self._unauthorized()
+
+            if current_token.revoked:
+                self.refresh_tokens.revoke_all_for_user(
+                    current_token.user_id,
+                )
+                raise self._unauthorized(
+                    "Refresh token has already been revoked.",
+                )
+
+            if current_token.expires_at <= datetime.now(UTC):
+                raise self._unauthorized(
+                    "Refresh token has expired.",
+                )
+
+            raise self._unauthorized()
+
+        try:
+            tokens, replacement_record = self._build_tokens_for_user(
+                user,
+            )
+
+            self.refresh_tokens.add_token(replacement_record)
+
+            # Commit old-token revocation and replacement insertion together.
+            self.db.commit()
+
+            return tokens
+
+        except Exception:
+            self.db.rollback()
+            raise
 
     def logout(
         self,

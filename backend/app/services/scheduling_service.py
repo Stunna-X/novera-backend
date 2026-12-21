@@ -179,7 +179,6 @@ class SchedulingService:
             title=work_order.title,
             description=work_order.description,
             job_type=work_order.job_type,
-            customer_reference=work_order.customer_reference,
             priority=work_order.priority,
             status=work_order.status,
             scheduled_start=work_order.scheduled_start,
