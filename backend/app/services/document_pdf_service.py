@@ -12,6 +12,7 @@ import re
 import uuid
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException, status
 from reportlab.lib import colors
@@ -241,10 +242,10 @@ class DocumentPDFService:
                 "Status",
                 work_order.status.replace("_", " ").title(),
             ),
-            ("Scheduled start", self._report_date(work_order.scheduled_start)),
-            ("Scheduled end", self._report_date(work_order.scheduled_end)),
-            ("Actual start", self._report_date(work_order.actual_start)),
-            ("Actual completion", self._report_date(work_order.actual_end)),
+            ("Scheduled start", self._report_date(work_order.scheduled_start, organization.timezone)),
+            ("Scheduled end", self._report_date(work_order.scheduled_end, organization.timezone)),
+            ("Actual start", self._report_date(work_order.actual_start, organization.timezone)),
+            ("Actual completion", self._report_date(work_order.actual_end, organization.timezone)),
         ]
 
         details_data = [
@@ -473,7 +474,7 @@ class DocumentPDFService:
                 self._section("Customer-visible updates")
             )
             for note in reversed(customer_notes):
-                note_date = self._report_date(note.created_at)
+                note_date = self._report_date(note.created_at, organization.timezone)
                 if note_date:
                     story.append(
                         Paragraph(
@@ -1319,8 +1320,11 @@ class DocumentPDFService:
         return str(value)
 
     @staticmethod
-    def _report_date(value: Any) -> str:
-        """Format job-report dates without exposing ISO timestamps."""
+    def _report_date(
+        value: Any,
+        timezone_name: str | None = None,
+    ) -> str:
+        """Format report dates in the organization's timezone."""
 
         if value is None:
             return ""
@@ -1328,10 +1332,19 @@ class DocumentPDFService:
         if not hasattr(value, "strftime"):
             return str(value)
 
-        month_and_year = value.strftime("%b %Y")
         if not hasattr(value, "hour"):
+            month_and_year = value.strftime("%b %Y")
             return f"{value.day} {month_and_year}"
 
+        if timezone_name and value.utcoffset() is not None:
+            try:
+                target_timezone = ZoneInfo(timezone_name)
+            except (ZoneInfoNotFoundError, ValueError):
+                target_timezone = ZoneInfo("UTC")
+
+            value = value.astimezone(target_timezone)
+
+        month_and_year = value.strftime("%b %Y")
         hour = value.strftime("%I").lstrip("0") or "0"
         return (
             f"{value.day} {month_and_year}, "
