@@ -281,6 +281,44 @@ def test_work_order_report_date_formatting(
 
 
 @pytest.mark.parametrize(
+    ("value", "timezone_name", "expected"),
+    [
+        (
+            datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc),
+            "Africa/Lagos",
+            "1 Dec 2026, 10:00 AM",
+        ),
+        (
+            datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc),
+            "UTC",
+            "1 Dec 2026, 9:00 AM",
+        ),
+        (
+            datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc),
+            "Invalid/Timezone",
+            "1 Dec 2026, 9:00 AM",
+        ),
+        (
+            date(2026, 12, 1),
+            "Africa/Lagos",
+            "1 Dec 2026",
+        ),
+    ],
+)
+def test_work_order_report_date_uses_organization_timezone(
+    value: object,
+    timezone_name: str,
+    expected: str,
+) -> None:
+    """Aware datetimes use the workspace timezone; dates stay unchanged."""
+
+    assert (
+        DocumentPDFService._report_date(value, timezone_name)
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
     ("value", "expected"),
     [
         ("4.000", "4"),
